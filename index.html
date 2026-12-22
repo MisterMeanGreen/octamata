@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta name="theme-color" id="sw-theme-color-meta" content="#f5f5f5">
+  <script>(function bootMain(createKit, cfg) {
+  try {
+    var root = document.documentElement, read = function(key) {
+      try {
+        var raw = window.localStorage.getItem(cfg.storagePrefix + key);
+        if (raw == null)
+          return null;
+        try {
+          return JSON.parse(raw);
+        } catch (_) {
+          return raw.replace(/^["']|["']$/g, "").trim().toLowerCase();
+        }
+      } catch (_) {
+        return null;
+      }
+    }, mq = function(q) {
+      return !!(window.matchMedia && window.matchMedia(q).matches);
+    }, theme = read("theme");
+    if (typeof theme === "string" && cfg.themeAliases && cfg.themeAliases[theme])
+      theme = cfg.themeAliases[theme];
+    if (typeof theme !== "string" || !cfg.themes[theme])
+      theme = cfg.defaultTheme !== "system" ? cfg.defaultTheme : mq("(prefers-color-scheme: dark)") && cfg.themes.dark ? "dark" : "light";
+    var t = cfg.themes[theme] || cfg.themes[Object.keys(cfg.themes)[0]], dark = t.family === "dark" || t.family === "high-contrast";
+    root.setAttribute("data-theme", theme);
+    root.style.backgroundColor = t.bg;
+    root.style.color = t.text;
+    root.style.colorScheme = dark ? "dark" : "light";
+    var meta = document.getElementById(cfg.metaId);
+    if (meta)
+      meta.setAttribute("content", t.meta);
+    if (window.AndroidThemeBridge && window.AndroidThemeBridge.updateTheme)
+      try {
+        window.AndroidThemeBridge.updateTheme(dark, t.meta);
+      } catch (_) {}
+    var density = cfg.density === "auto" ? mq("(pointer: coarse)") ? "touch" : "comfortable" : cfg.density;
+    if (density && density !== "comfortable")
+      root.setAttribute("data-density", density);
+    if (cfg.layout) {
+      var prefs = ["auto", "desktop", "mobile", "mobile-dense"], pref = read(cfg.layoutKey);
+      if (prefs.indexOf(pref) < 0) {
+        var old = cfg.legacyLayoutKey ? read(cfg.legacyLayoutKey) : null;
+        pref = old === "mobile" ? "mobile-dense" : old === "auto" || old === "desktop" ? old : cfg.layout;
+      }
+      var layout = pref === "auto" ? mq(cfg.mobileQuery) ? cfg.autoMobile : "desktop" : pref;
+      root.setAttribute("data-layout", layout);
+    }
+    var accent = read("accent-color");
+    if (typeof accent === "string" && accent && accent !== "default") {
+      var pal = createKit().accentPalette(accent, t.family);
+      for (var k in pal)
+        root.style.setProperty(k, pal[k]);
+    }
+  } catch (_) {}
+})(function createColorKit() {
+  var DEFAULT_HEX = "#0078d4", PRESETS = [
+    { id: "default", label: "Blue (Default)", hex: "#0078d4" },
+    { id: "purple", label: "Purple", hex: "#8b5cf6" },
+    { id: "pink", label: "Pink", hex: "#ec4899" },
+    { id: "red", label: "Red", hex: "#ef4444" },
+    { id: "orange", label: "Orange", hex: "#f97316" },
+    { id: "amber", label: "Amber", hex: "#d97706" },
+    { id: "green", label: "Green", hex: "#10b981" },
+    { id: "teal", label: "Teal", hex: "#06b6d4" },
+    { id: "slate", label: "Slate", hex: "#64748b" },
+    { id: "green-yuri", label: "GreenYuri", hex: "#b1fe00" }
+  ], PRESET_HEX = {};
+  for (var i = 0;i < PRESETS.length; i++)
+    PRESET_HEX[PRESETS[i].id] = PRESETS[i].hex;
+  function resolveHex(color) {
+    if (!color || color === "default")
+      return DEFAULT_HEX;
+    var norm = String(color).trim().toLowerCase();
+    if (PRESET_HEX[norm])
+      return PRESET_HEX[norm];
+    var clean = norm.replace("#", "");
+    if (/^([0-9a-f]{3}|[0-9a-f]{6})$/.test(clean)) {
+      if (clean.length === 3)
+        clean = clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2];
+      return "#" + clean;
+    }
+    return DEFAULT_HEX;
+  }
+  function parseHex(color) {
+    var num = parseInt(resolveHex(color).slice(1), 16);
+    return [num >> 16 & 255, num >> 8 & 255, num & 255];
+  }
+  function toHex(r, g, b) {
+    var c = function(v) {
+      return Math.max(0, Math.min(255, Math.round(v)));
+    }, h = (c(r) << 16 | c(g) << 8 | c(b)).toString(16);
+    return "#" + "000000".slice(h.length) + h;
+  }
+  function adjust(hex, percent) {
+    var f = percent / 100, rgb = parseHex(hex);
+    if (f >= 0)
+      return toHex(rgb[0] + (255 - rgb[0]) * f, rgb[1] + (255 - rgb[1]) * f, rgb[2] + (255 - rgb[2]) * f);
+    var m = 1 + f;
+    return toHex(rgb[0] * m, rgb[1] * m, rgb[2] * m);
+  }
+  function rgbToHsl(r, g, b) {
+    r /= 255;
+    g /= 255;
+    b /= 255;
+    var max = Math.max(r, g, b), min = Math.min(r, g, b), h = 0, s = 0, l = (max + min) / 2;
+    if (max !== min) {
+      var d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === r)
+        h = (g - b) / d + (g < b ? 6 : 0);
+      else if (max === g)
+        h = (b - r) / d + 2;
+      else
+        h = (r - g) / d + 4;
+      h /= 6;
+    }
+    return [h * 360, s, l];
+  }
+  function hslToRgb(h, s, l) {
+    h = h % 360 / 360;
+    if (h < 0)
+      h += 1;
+    if (s === 0)
+      return [Math.round(l * 255), Math.round(l * 255), Math.round(l * 255)];
+    var hue2rgb = function(p, q, t) {
+      if (t < 0)
+        t += 1;
+      if (t > 1)
+        t -= 1;
+      if (t < 0.16666666666666666)
+        return p + (q - p) * 6 * t;
+      if (t < 0.5)
+        return q;
+      if (t < 0.6666666666666666)
+        return p + (q - p) * (0.6666666666666666 - t) * 6;
+      return p;
+    }, q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+    return [Math.round(hue2rgb(p, q, h + 0.3333333333333333) * 255), Math.round(hue2rgb(p, q, h) * 255), Math.round(hue2rgb(p, q, h - 0.3333333333333333) * 255)];
+  }
+  function contrastText(hex) {
+    var rgb = parseHex(hex);
+    return (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000 >= 125 ? "#000000" : "#ffffff";
+  }
+  function deepText(hex, targetL, maxS) {
+    if (targetL === void 0)
+      targetL = 0.14;
+    if (maxS === void 0)
+      maxS = 0.75;
+    var rgb = parseHex(hex), hsl = rgbToHsl(rgb[0], rgb[1], rgb[2]), yellowGreen = hsl[0] >= 45 && hsl[0] <= 95, out = hslToRgb(hsl[0], Math.min(hsl[1], maxS), yellowGreen ? Math.min(targetL, 0.11) : targetL);
+    return toHex(out[0], out[1], out[2]);
+  }
+  function linkColor(hex, dark) {
+    var rgb = parseHex(hex), hsl = rgbToHsl(rgb[0], rgb[1], rgb[2]), h = hsl[0], s = hsl[1], l, out;
+    if (dark) {
+      l = h >= 45 && h <= 95 ? 0.6 : 0.7;
+      out = hslToRgb(h, Math.max(0.65, Math.min(s, 0.9)), l);
+      return toHex(out[0], out[1], out[2]);
+    }
+    if (h >= 45 && h <= 95)
+      l = 0.22;
+    else if (h > 95 && h < 190)
+      l = 0.28;
+    else if (h >= 190 && h <= 250)
+      l = 0.36;
+    else
+      l = 0.34;
+    out = hslToRgb(h, Math.max(0.6, Math.min(s, 0.95)), l);
+    return toHex(out[0], out[1], out[2]);
+  }
+  function aeroTints(hex) {
+    var a = function(p) {
+      return adjust(hex, p);
+    }, pressedText = deepText(hex, 0.14, 0.75), lightGlass = contrastText(hex) === "#000000";
+    return {
+      "--sw-aero-light": a(25),
+      "--sw-aero-mid": hex,
+      "--sw-aero-dark": linkColor(hex, !1),
+      "--sw-aero-border": a(-32),
+      "--sw-aero-pressed-1": a(90),
+      "--sw-aero-pressed-2": a(77),
+      "--sw-aero-pressed-3": a(60),
+      "--sw-aero-pressed-4": a(41),
+      "--sw-aero-pressed-border": a(-25),
+      "--sw-aero-pressed-text": pressedText,
+      "--sw-aero-hover-1": a(92),
+      "--sw-aero-hover-2": a(76),
+      "--sw-aero-hover-3": a(66),
+      "--sw-aero-hover-border": a(8),
+      "--sw-aero-badge-bg": a(68),
+      "--sw-aero-badge-border": a(38),
+      "--sw-aero-badge-text": deepText(hex, 0.16, 0.7),
+      "--sw-aero-box-1": "#ffffff",
+      "--sw-aero-box-2": a(75),
+      "--sw-aero-box-border": a(40),
+      "--sw-aero-divider": a(45),
+      "--sw-aero-wall-1": a(60),
+      "--sw-aero-wall-2": a(42),
+      "--sw-aero-wall-3": a(25),
+      "--sw-aero-glass-1": a(32),
+      "--sw-aero-glass-2": a(18),
+      "--sw-aero-glass-3": hex,
+      "--sw-aero-glass-4": a(24),
+      "--sw-aero-taskbar-1": a(35),
+      "--sw-aero-taskbar-2": a(20),
+      "--sw-aero-glass-text": lightGlass ? deepText(hex, 0.12, 0.75) : "#ffffff",
+      "--sw-aero-glass-text-shadow": lightGlass ? "0 0 8px rgba(255, 255, 255, 0.95), 0 0 3px #ffffff, 0 1px 0 #ffffff" : "0 1px 2px rgba(0, 0, 0, 0.65), 0 0 6px rgba(0, 0, 0, 0.35)"
+    };
+  }
+  function accentPalette(color, family) {
+    var hex = resolveHex(color), a = function(p) {
+      return adjust(hex, p);
+    }, dark = family === "dark", hc = family === "high-contrast", aero = family === "aero", onDark = dark || hc, contrast = contrastText(hex), link = linkColor(hex, onDark), primary = hex, primaryHover = a(10), primaryActive = a(-12), primaryBorder = a(-22), borderFocus = hex, buttonHover = a(90), buttonActive = a(78), linkHover = onDark ? adjust(link, 15) : adjust(link, -15);
+    if (dark) {
+      primary = a(18);
+      primaryHover = a(28);
+      primaryActive = a(5);
+      primaryBorder = a(-15);
+      borderFocus = a(22);
+      buttonHover = a(-72);
+      buttonActive = a(-55);
+      link = a(18);
+      linkHover = a(32);
+    } else if (hc) {
+      primary = a(25);
+      primaryHover = a(38);
+      primaryActive = a(10);
+      primaryBorder = a(-10);
+      borderFocus = a(30);
+      buttonHover = a(-60);
+      buttonActive = a(-45);
+      link = a(25);
+      linkHover = a(40);
+    } else if (aero) {
+      primary = a(-5);
+      primaryHover = a(14);
+      primaryActive = a(-18);
+      primaryBorder = a(-25);
+      borderFocus = a(10);
+    }
+    var pal = {
+      "--sys-accent": hex,
+      "--sys-primary": primary,
+      "--sys-primary-border": primaryBorder,
+      "--sys-primary-hover": primaryHover,
+      "--sys-primary-active": primaryActive,
+      "--sys-highlight-bg": hex,
+      "--sys-highlight-text": contrast,
+      "--sys-border-focus": borderFocus,
+      "--sys-button-hover": buttonHover,
+      "--sys-button-active": buttonActive,
+      "--sys-button-primary-bg": hex,
+      "--sys-button-primary-border": aero ? primaryBorder : a(-15),
+      "--sys-button-primary-hover": onDark ? a(10) : a(-8),
+      "--sys-button-primary-active": onDark ? a(-10) : a(-15),
+      "--sys-link": link,
+      "--sys-link-hover": linkHover
+    }, tints = aeroTints(hex);
+    for (var k in tints)
+      pal[k] = tints[k];
+    return pal;
+  }
+  return {
+    DEFAULT_HEX,
+    PRESETS,
+    resolveHex,
+    parseHex,
+    toHex,
+    adjust,
+    rgbToHsl,
+    hslToRgb,
+    contrastText,
+    deepText,
+    linkColor,
+    accentPalette,
+    aeroTints
+  };
+},{"storagePrefix":"pve-","themes":{"light":{"family":"light","label":"Light","meta":"#f5f5f5","bg":"#ececec","text":"#000000"},"dark":{"family":"dark","label":"Dark","meta":"#181818","bg":"#1e1e1e","text":"#e0e0e0"},"high-contrast":{"family":"high-contrast","label":"High Contrast","meta":"#000000","bg":"#000000","text":"#ffffff"}},"defaultTheme":"dark","density":"compact","layout":null,"mobileQuery":"(max-width: 768px), (max-height: 550px) and (orientation: landscape), (pointer: coarse) and (max-width: 1024px)","autoMobile":"mobile","layoutKey":"layout","legacyLayoutKey":"ui-mode","metaId":"sw-theme-color-meta","themeAliases":{}});</script>
+
+<meta charset="utf-8" />
+<title>pve</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="Music videos that are code. Each one is drawn live in your browser, frame by frame, to the song." />
+<link rel="icon" href="data:," />
+  <script type="module" crossorigin src="./assets/index-CKUg5hr0.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/preload-helper-BCmgkfYu.js">
+  <link rel="modulepreload" crossorigin href="./assets/palette-Uhh7F0Nk.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-BfMkPooo.css">
+</head>
+<body>
+<div class="daw-app">
+  <header class="daw-menubar">
+    <a class="daw-brand" id="home" href="./" title="All videos">
+      <span>PVE</span>
+      <span class="daw-chip daw-chip--accent">PLAYER</span>
+    </a>
+    <a class="daw-menu-btn" href="https://github.com/MisterMeanGreen/octamata" target="_blank" rel="noopener">Source code</a>
+    <div class="daw-menubar-right" id="menu-right">
+      <button class="daw-menu-btn" id="menu-fullscreen" title="Toggle fullscreen (F)">Fullscreen (F)</button>
+    </div>
+  </header>
+
+  <div class="group-box pl-monitor">
+    <div class="group-box-title">
+      <span id="title">pve</span>
+      <strong class="pl-res" id="mon-res"></strong>
+      <span class="pl-muted">&middot;</span>
+      <span class="pl-fps" id="mon-fps"></span>
+      <span class="pl-muted">&middot;</span>
+      <span class="pl-muted" id="mon-ms"></span>
+    </div>
+
+    <div class="pl-frame" id="frame">
+      <div class="pl-view">
+        <canvas id="c"></canvas>
+        <div class="pl-subs" id="subs" hidden></div>
+        <div class="pl-dialog-wrap" id="splash">
+          <div class="ds-modal-window pl-dialog loading" role="dialog" aria-labelledby="dlg-title">
+            <div class="ds-modal-header"><span class="ds-modal-title" id="dlg-title">pve</span></div>
+            <img class="pl-cover" id="cover" alt="" hidden />
+            <div class="ds-modal-body pl-dialog-body">
+              <p>A music video that is code. Your browser draws every frame live, in time with the song. This is not a video file.</p>
+              <p class="pl-muted">Needs WebGL2. A desktop GPU is best. Pick a lower resolution below if it stutters.</p>
+              <div class="pl-videos" id="videos" hidden></div>
+              <div id="loader-host"></div>
+              <p class="pl-status" id="splash-status"></p>
+              <p class="pl-status error" id="blocked" hidden>An ad blocker or a privacy extension can block the files of this video. This site has no ads and no trackers: please allow it in your blocker, then reload the page.</p>
+              <p class="pl-status error" id="reload" hidden></p>
+            </div>
+            <div class="ds-modal-footer" id="splash-foot">
+              <button class="win-button primary" id="splash-play" disabled>Loading</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- the seek bar (#seek) is built by player.ts (SoulWindow seekBar) as the first child -->
+      <div class="pl-controls" id="controls">
+        <div class="daw-transport pl-bar">
+          <div class="daw-transport-group">
+            <button class="daw-tbtn" id="btn-start" title="Go to start (Home)" aria-label="Go to start"></button>
+            <button class="daw-tbtn" id="btn-prev" title="Previous section (PageUp)" aria-label="Previous section"></button>
+            <button class="daw-tbtn daw-tbtn-play" id="btn-play" title="Play / pause (Space)" aria-label="Play"></button>
+            <button class="daw-tbtn" id="btn-next" title="Next section (PageDown)" aria-label="Next section"></button>
+            <button class="daw-tbtn" id="btn-loop" title="Loop (L)" aria-label="Loop" aria-pressed="false"></button>
+          </div>
+          <div class="pl-time"><span id="time-now">0:00</span> <span class="pl-muted">/</span> <span id="time-total">0:00</span></div>
+          <div class="daw-chip" id="chip-section" title="Current section"><span class="pl-muted">SECTION:</span> <strong id="section">&mdash;</strong></div>
+          <div class="pl-stat" id="stat" title="Video, output size, frames per second, CPU time of one frame"></div>
+          <div class="daw-transport-spacer"></div>
+          <div class="daw-transport-group">
+            <button class="daw-tbtn" id="btn-mute" title="Mute (M)" aria-label="Mute"></button>
+            <input class="daw-range pl-vol" id="vol" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume" title="Volume (Up / Down)" />
+          </div>
+          <div class="daw-transport-group" id="sub-group" hidden>
+            <button class="daw-tbtn pl-cc" id="btn-sub" title="Subtitles (C)" aria-label="Subtitles" aria-pressed="false">CC</button>
+            <select class="input-field ds-select pl-select" id="sub-lang" aria-label="Subtitle language" title="Subtitle language"></select>
+          </div>
+          <label class="pl-field" id="field-video" title="Video" hidden>
+            <span class="pl-muted">VIDEO:</span>
+            <select class="input-field ds-select pl-select" id="video" aria-label="Video"></select>
+          </label>
+          <span id="options"></span>
+          <label class="pl-field" title="Playback speed ( &lt; and &gt; )">
+            <span class="pl-muted">SPEED:</span>
+            <select class="input-field ds-select pl-select" id="speed" aria-label="Playback speed"></select>
+          </label>
+          <label class="pl-field" id="field-blur" title="Motion blur: the film's own, where it has it. Costs more GPU time">
+            <span class="pl-muted">BLUR:</span>
+            <select class="input-field ds-select pl-select" id="blur" aria-label="Motion blur"></select>
+          </label>
+          <label class="pl-field" title="Output resolution (reloads the player at the same time)">
+            <span class="pl-muted">RES:</span>
+            <select class="input-field ds-select pl-select" id="res" aria-label="Resolution"></select>
+          </label>
+          <div class="daw-transport-group">
+            <button class="daw-tbtn" id="btn-full" title="Fullscreen (F)" aria-label="Fullscreen"></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  // A file of the player that did not load. The causes need different help:
+  // - the site was deployed again while the page was open (or the browser kept the old index.html): the page asks for
+  //   files of the old build. The entry script of the live index.html differs from the entry script of this page.
+  // - the server answered with an error. Right after a deploy, GitHub Pages answers 404 (an HTML page) or 503 for a
+  //   short time. A failed file of `urls` has a response in the Resource Timing list (responseStart > 0), or a file has
+  //   an error status (responseStatus, not in Safari).
+  // - an ad blocker, a privacy extension or no network refused the request: it has no response at all.
+  // The first two need a reload: the page reloads once by itself (PVE_RELOAD in session storage stops a loop, player.ts
+  // calls pveLoadDone to clear it when the video is ready), then it asks the visitor. The last one shows the help #blocked.
+  // `urls` are the files that failed, when the error names them (Safari's module errors and failed fetches do not).
+  // player.ts and boot.ts call it for the files that they load themselves, the listener below for the scripts and style
+  // sheets of the page. The first call decides.
+  // the browser keeps 250 Resource Timing entries by default: a video loads more files than that
+  performance.setResourceTimingBufferSize(10000);
+  const PVE_RELOAD = 'pve.player.reloaded';
+  let pveFailure = null;
+  window.pveLoadDone = () => sessionStorage.removeItem(PVE_RELOAD);
+  window.pveLoadFailure = (urls) => (pveFailure ??= (async () => {
+    const entry = (doc) => {
+      const s = doc.querySelector('script[type="module"][src]');
+      return s ? new URL(s.getAttribute('src'), location.href).href : '';
+    };
+    // null: the live index.html did not download, so the page cannot tell that the site changed
+    const live = await fetch(location.href, { cache: 'no-store' })
+      .then((r) => r.text())
+      .then((html) => entry(new DOMParser().parseFromString(html, 'text/html')), () => null);
+    const updated = live !== null && live !== entry(document);
+    const answered = urls.some((u) => performance.getEntriesByName(new URL(u, location.href).href).some((t) => t.responseStart > 0))
+      || performance.getEntriesByType('resource').some((t) => t.responseStatus >= 400);
+    const play = document.getElementById('splash-play');
+    if (!updated && !answered) {
+      document.getElementById('blocked').hidden = false;
+      play.textContent = 'Unavailable';
+      return;
+    }
+    if (sessionStorage.getItem(PVE_RELOAD) === null) {
+      sessionStorage.setItem(PVE_RELOAD, '1');
+      location.reload();
+      return;
+    }
+    const help = document.getElementById('reload');
+    help.textContent = updated
+      ? 'This site was updated after the page opened. Reload the page to get the new version.'
+      : 'The server sent an error for a file of this video. This occurs for a short time after the site is updated. Reload the page.';
+    help.hidden = false;
+    play.textContent = 'Reload';
+    play.disabled = false;
+    play.onclick = () => location.reload();
+  })());
+  addEventListener('error', (e) => {
+    if (e.target instanceof HTMLScriptElement) void pveLoadFailure([e.target.src]);
+    else if (e.target instanceof HTMLLinkElement) void pveLoadFailure([e.target.href]);
+  }, true);
+</script>
+</body>
+</html>
