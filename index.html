@@ -1,18 +1,6 @@
 <!doctype html>
 <html lang="en">
 <head>
-<script>
-(() => {
-  const url = new URL(location.href);
-  const mode = url.searchParams.get('playback');
-  const touch = matchMedia('(pointer: coarse)').matches || /iPhone|iPad|iPod|Android/.test(navigator.userAgent);
-  if (url.searchParams.get('project') !== 'octamata' || mode === 'live') return;
-  if (mode !== 'webm' && (!touch || !document.createElement('video').canPlayType('video/webm; codecs="vp9, opus"'))) return;
-  const target = new URL('./watch.html', url);
-  target.search = url.search;
-  location.replace(target.href);
-})();
-</script>
   <meta name="theme-color" id="sw-theme-color-meta" content="#f5f5f5">
   <script>(function bootMain(createKit, cfg) {
   try {
@@ -291,12 +279,16 @@
   };
 },{"storagePrefix":"pve-","themes":{"light":{"family":"light","label":"Light","meta":"#f5f5f5","bg":"#ececec","text":"#000000"},"dark":{"family":"dark","label":"Dark","meta":"#181818","bg":"#1e1e1e","text":"#e0e0e0"},"high-contrast":{"family":"high-contrast","label":"High Contrast","meta":"#000000","bg":"#000000","text":"#ffffff"}},"defaultTheme":"dark","density":"compact","layout":null,"mobileQuery":"(max-width: 768px), (max-height: 550px) and (orientation: landscape), (pointer: coarse) and (max-width: 1024px)","autoMobile":"mobile","layoutKey":"layout","legacyLayoutKey":"ui-mode","metaId":"sw-theme-color-meta","themeAliases":{}});</script>
 
+<script>
+  // The regular project link always enters the live renderer.
+  document.documentElement.setAttribute('data-webm-clips','');
+</script>
 <meta charset="utf-8" />
 <title>pve</title>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="description" content="Music videos that are code. Each one is drawn live in your browser, frame by frame, to the song." />
 <link rel="icon" href="data:," />
-  <script type="module" crossorigin src="./assets/index-CKUg5hr0.js"></script>
+  <script type="module" crossorigin src="./assets/index-DZkYVnv7.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/preload-helper-BCmgkfYu.js">
   <link rel="modulepreload" crossorigin href="./assets/palette-Uhh7F0Nk.js">
   <link rel="stylesheet" crossorigin href="./assets/index-BfMkPooo.css">
@@ -309,7 +301,7 @@
       <span class="daw-chip daw-chip--accent">PLAYER</span>
     </a>
     <a class="daw-menu-btn" href="https://github.com/MisterMeanGreen/octamata" target="_blank" rel="noopener">Source code</a>
-    <a class="daw-menu-btn" href="./watch.html">WebM</a>
+    <a class="daw-menu-btn" href="./watch.html">Video only</a>
     <div class="daw-menubar-right" id="menu-right">
       <button class="daw-menu-btn" id="menu-fullscreen" title="Toggle fullscreen (F)">Fullscreen (F)</button>
     </div>
