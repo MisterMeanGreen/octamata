@@ -288,9 +288,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="description" content="Music videos that are code. Each one is drawn live in your browser, frame by frame, to the song." />
 <link rel="icon" href="data:," />
-  <script type="module" crossorigin src="./assets/index-3QV_gtL5.js"></script>
+  <script type="module" crossorigin src="./assets/index-DMyaykVh.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/preload-helper-BCmgkfYu.js">
-  <link rel="modulepreload" crossorigin href="./assets/clips-DPsyvlMF.js">
+  <link rel="modulepreload" crossorigin href="./assets/clips-B3Kc0nM_.js">
   <link rel="stylesheet" crossorigin href="./assets/index-CQoTe2-c.css">
 </head>
 <body>
@@ -402,10 +402,11 @@
   // player.ts and boot.ts call it for the files that they load themselves, the listener below for the scripts and style
   // sheets of the page. The first call decides.
   // the browser keeps 250 Resource Timing entries by default: a video loads more files than that
-  performance.setResourceTimingBufferSize(10000);
+  performance.setResourceTimingBufferSize?.(10000);
   const PVE_RELOAD = 'pve.player.reloaded';
   let pveFailure = null;
-  window.pveLoadDone = () => sessionStorage.removeItem(PVE_RELOAD);
+  // Embedded and private browsers can deny all storage access.
+  window.pveLoadDone = () => { try { sessionStorage.removeItem(PVE_RELOAD); } catch {} };
   window.pveLoadFailure = (urls) => (pveFailure ??= (async () => {
     const entry = (doc) => {
       const s = doc.querySelector('script[type="module"][src]');
@@ -424,11 +425,13 @@
       play.textContent = 'Unavailable';
       return;
     }
-    if (sessionStorage.getItem(PVE_RELOAD) === null) {
-      sessionStorage.setItem(PVE_RELOAD, '1');
-      location.reload();
-      return;
-    }
+    try {
+      if (sessionStorage.getItem(PVE_RELOAD) === null) {
+        sessionStorage.setItem(PVE_RELOAD, '1');
+        location.reload();
+        return;
+      }
+    } catch { /* Offer the manual button without creating a reload loop. */ }
     const help = document.getElementById('reload');
     help.textContent = updated
       ? 'This site was updated after the page opened. Reload the page to get the new version.'
