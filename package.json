@@ -12,9 +12,9 @@
     "site:preview": "pve site preview"
   },
   "dependencies": {
-    "pve": "github:FuouM/probable-video-editor#a232753998929f5acde29db194f36439f4ae023b"
+    "pve": "github:FuouM/probable-video-editor#d0ea0cc4778a05887ec48f77a365be9f9d928ac3"
   },
   "patchedDependencies": {
-    "pve@github:FuouM/probable-video-editor#a232753": "patches/pve@github%3AFuouM%2Fprobable-video-editor#a232753.patch"
+    "pve@github:FuouM/probable-video-editor#d0ea0cc": "patches/pve@github%3AFuouM%2Fprobable-video-editor#d0ea0cc.patch"
   }
 }
