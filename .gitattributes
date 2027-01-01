@@ -1,3 +1,5 @@
 pae/Shibamata_Live/** -text
 *.wav binary
 *.mp3 binary
+# read byte for byte: video/library.json keeps the SHA-256 of each asset
+projects/*/video/assets/** -text

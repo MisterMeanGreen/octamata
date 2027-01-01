@@ -27,6 +27,6 @@ The [Live render](pae/Shibamata_Live.wav) and [V3.8 video master](projects/octam
 
 After [setup](SETUP.md), run `bun run site:build` and `bun run site:preview` from the root. Open [Octamata locally](http://localhost:4173/?project=octamata). Use Space for playback and the number keys to seek. Touch devices use native media audio and desktops use Web Audio.
 
-After changing the project assets, run `bun run site:data octamata` before building. Run `bun run site:publish-files` to include the PAE downloads in the static build. Serve `out/site/` from the root of the gh-pages branch.
+After changing the project assets, run `bun run site:data octamata --keep-audio` before building. Run `bun run site:publish-files` to include the PAE downloads in the static build. Serve `out/site/` from the root of the gh-pages branch.
 
 The engine licenses cover their respective code. Recordings, music and footage remain the property of their rights holders.

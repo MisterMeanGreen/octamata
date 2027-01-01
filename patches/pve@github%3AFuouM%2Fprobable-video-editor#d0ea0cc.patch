@@ -1,0 +1,100 @@
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 413b28d3abfbabab1367113a05b4124c94567749..544c0fc4017261329e261c3b156420e1e8b0afd8 100644
+--- a/packages/engine/src/engine.ts	
++++ b/packages/engine/src/engine.ts
+@@ -126,8 +126,37 @@ export class Engine {
+   /** Share of the last frame's extra sub-frames (beyond the first set) actually shaded (1 = every tile). */
+   lastShaded = 1;
+   readonly finalRT = new THREE.WebGLRenderTarget(PW, PH, { type: THREE.UnsignedByteType, depthBuffer: false });
++  // Single opaque scenes can feed the same post shader directly. Exports,
++  // transitions and motion blur still use the normal render targets.
++  liveLayer(t: number, cpuOnly: boolean): HTMLCanvasElement | null {
++    const active = this.timeline.filter(e => t >= e.start && t < e.end);
++    const e = active[0];
++    if (!e || active.length !== 1 || e.over) return null;
++    const scene = this.loaded.get(e.id)?.scene;
++    if (!scene?.drawLayer || scene.stateful) return null;
++    SS_TAP.value = -1;
++    FRAME_SKEW.value = 0;
++    clearMarks();
++    markScope(e.id, true);
++    const seek = this.lastT < 0 || t < this.lastT || t - this.lastT > .25;
++    this.lastT = t;
++    const { layer, post } = scene.drawLayer(this.frameFor(e, t, seek ? 0 : 1/60, seek, false, null, 1, 0));
++    if (!cpuOnly) {
++      const p = { ...DEFAULT_POST, ...e.post, ...post };
++      const hud = this.hud.draw(t, { opacity: this.hudOff ? 0 : p.hud, frame: p.frame, paper: p.paper, overlay: p.overlay ?? {} });
++      this.post.render(this.renderer, layer.upload(), hud, null, p, t);
++      this.lastPost = p;
++    }
++    return layer.canvas;
++  }
++
+   /** Packed RGB readback of the finished frame (readStart / readFinish). */
+-  readonly readback: PackedReadback;
++  private exportBuffers?: PackedReadback;
++  get readback(): PackedReadback {
++    // The live player never reads back packed RGB. Only allocate the three
++    // pixel-pack buffers (9 bytes per output pixel) once an export needs them.
++    return this.exportBuffers ??= new PackedReadback(this.renderer, this.finalRT);
++  }
+   readonly blit: FSPass;
+   readonly xfade: FSPass;
+   readonly accum: FSPass;
+@@ -183,18 +212,18 @@ export class Engine {
+     am.blendSrcAlpha = THREE.ZeroFactor; am.blendDstAlpha = THREE.OneFactor;
+     this.tiles = new TileRefiner(this.renderer, this);
+     for (const rt of [...this.rts, ...this.overRTs, this.mixRT, this.newRT, this.sumRT]) this.tiles.maskedRTs.set(rt, { margin: 0 });
+-    this.readback = new PackedReadback(this.renderer, this.finalRT);
+   }
+ 
+   async init(
+     only?: (e: TimelineEntry) => boolean,
+     onProgress?: (p: InitProgress) => void,
+     warm = false,
++    systemFonts = true,
+   ) {
+     onProgress?.({ phase: 'manifest', count: 5, total: 100, detail: 'Loading manifest & project inputs...' });
+     const project = await this.loadProject();
+     onProgress?.({ phase: 'fonts', count: 15, total: 100, detail: 'Loading typographic font faces...' });
+-    await Promise.all([loadFonts(project.fonts), loadStrokeFonts(project.fonts), startCpuEffects()]);
++    await Promise.all([...(systemFonts ? [loadFonts(project.fonts), loadStrokeFonts(project.fonts)] : []), startCpuEffects()]);
+     this.audio = project.audio;
+     this.lyrics = project.lyrics;
+     this.timeline = project.timeline;
+@@ -821,7 +850,7 @@ export class Engine {
+     this.avgRT.dispose();
+     this.tiles.dispose();
+     this.finalRT.dispose();
+-    this.readback.dispose();
++    this.exportBuffers?.dispose();
+ 
+     this.blit.dispose();
+     this.xfade.dispose();
+diff --git a/packages/engine/src/scale.ts b/packages/engine/src/scale.ts
+index 845d6be4e548b526b802799b509623195ad2512a..cc3fc1ee2db8c4b47bf7307f6c20e9ebb14bf70a 100644
+--- a/packages/engine/src/scale.ts	
++++ b/packages/engine/src/scale.ts
+@@ -3,6 +3,9 @@
+ // Kept in its own module so glsl/common.ts can use it without an import cycle through gl.ts.
+ function readScale() {
+   if (typeof location === 'undefined') return 1;
++  if (typeof document !== 'undefined' && document.documentElement.hasAttribute('data-webm-clips') &&
++      !new URLSearchParams(location.search).has('scale') &&
++      (matchMedia('(pointer: coarse)').matches || /iPhone|iPad|iPod|Android/.test(navigator.userAgent))) return 0.5;
+   const raw = Number(new URLSearchParams(location.search).get('scale') ?? '1');
+   if (raw === 0.5) return 0.5;
+   const s = Math.round(raw);
+diff --git a/packages/engine/src/scene.ts b/packages/engine/src/scene.ts
+index 8c9bfa72a46db7827ab9f436dfc20294bc3b1548..2cf31249e1aef6972567b62a4966a46e60b3aac2 100644
+--- a/packages/engine/src/scene.ts	
++++ b/packages/engine/src/scene.ts
+@@ -121,6 +121,8 @@ export interface Frame {
+ export type PostOverrides = Partial<PostParams>;
+ 
+ export abstract class Scene {
++  /** Optional opaque, full-frame source for live playback without intermediate targets. */
++  drawLayer?(f: Frame): { layer: import('./gl').Layer2D; post: PostOverrides };
+   /** If true, the engine fast-forwards (calls render with preroll=true) after seeks. */
+   stateful = false;
+   /** Max seconds of history the engine re-simulates when seeking into a stateful scene. */

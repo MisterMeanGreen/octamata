@@ -1,6 +1,6 @@
 // Run with bun test tests/playback.test.js. Keep media clocks deterministic.
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { StudioAudioEngine } from '../app/src/ui/audio.ts';
+import { StudioAudioEngine } from '../site/audio.ts';
 
 let element, context, starts, original;
 class Media extends EventTarget {
