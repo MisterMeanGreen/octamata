@@ -17,7 +17,7 @@ Eight takes use the 1920×1080 Octagon source with the original sky and props. F
 | Count | 1396 | 174 | 768×432 | 480×270 |
 | Take | 1283 | 51 | 960×540 | 640×360 |
 
-Run `python webm/refresh.py path/to/Octagon1080p.mp4` with FFmpeg installed to rebuild all playback variants. The earlier blue-screen version remains available via `webm/lead.py` and the [legacy manifest](live/index.json).
+Run `python webm/refresh.py path/to/Octagon1080p.mp4` with FFmpeg installed to rebuild all playback variants. `webm/lead.py` makes the earlier blue-screen takes again from their source, with the [legacy manifest](live/index.json). The player does not load them.
 
 ### Native VP9 fallback
 

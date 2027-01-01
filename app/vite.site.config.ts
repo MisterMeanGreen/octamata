@@ -60,11 +60,11 @@ function siteData(ids: string[]): Plugin {
       }
     },
     generateBundle() {
-      const clips = path.join(REPO, 'webm/clips');
-      for (const f of files(clips)) {
-        if (f.endsWith('.webm') || f.endsWith('index.json') || f === 'live/hd/preview.webp')
-          this.emitFile({ type:'asset', fileName:'clips/' + f, source:readFileSync(path.join(clips,f)) });
-      }
+      // the clips that the player can ask for (packages/engine/src/clips.ts): its list, the preview sheet, and each file of the list
+      const clips = path.join(REPO, 'webm/clips'), index = 'live/hd/index.json';
+      const named = Object.values(JSON.parse(readFileSync(path.join(clips, index), 'utf8')) as Record<string, { file: string; native?: { file: string }; mobile?: { file: string } }>);
+      for (const f of new Set([index, 'live/hd/preview.webp', ...named.flatMap((c) => [c.file, c.native?.file, c.mobile?.file])]))
+        if (f) this.emitFile({ type: 'asset', fileName: 'clips/' + f, source: readFileSync(path.join(clips, f)) });
       const list = ids.map((id) => {
         const dir = projectDir(id);
         const snap = siteDir(dir);
