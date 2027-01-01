@@ -8,9 +8,8 @@ Use: find the module and the export here, then read only that range (`file:line`
 
 | Scene | Lines | Imports |
 |---|---|---|
-| `relay.ts` | 621 | - |
+| `relay.ts` | 551 | - |
 
-- `relay.ts`: Part 14. Draw live source windows against the 192 BPM REAPER selection. Coordinates below follow the original 1280x720 plate, then scale to PVE's 1080p canvas.
 
 ## Modules
 

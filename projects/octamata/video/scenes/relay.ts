@@ -1,11 +1,11 @@
-import { loadClips, useClips, mobile, stream } from '@pve/engine/clips';
+import { loadClips, useClips, mobile, stream } from '../clips';
 // Part 14. Draw live source windows against the 192 BPM REAPER selection.
 // Coordinates below follow the original 1280x720 plate, then scale to PVE's 1080p canvas.
 import type * as THREE from 'three';
-import { Layer2D, W, H, SCALE } from '@pve/engine/gl';
-import { NO_FILM_POST } from '@pve/engine/post';
-import { Scene, perRenderer, type Frame, type PostOverrides } from '@pve/engine/scene';
-import { clamp, lerp, smoothstep } from '@pve/engine/util';
+import { Layer2D, W, H, SCALE } from 'pve/engine/gl';
+import { NO_FILM_POST } from 'pve/engine/post';
+import { Scene, perRenderer, type Frame, type PostOverrides } from 'pve/engine/scene';
+import { clamp, lerp, smoothstep } from 'pve/engine/util';
 import { Cutouts, inks, pageFor, type Cue as Cutout, type Sheet } from '../cutouts';
 
 type Ctx = CanvasRenderingContext2D;
@@ -58,9 +58,16 @@ function cutoutsOf(book:Record<string,Sheet>,tracks:Tracks){
   }
   return [...found.values()];
 }
+// The sheets of each take, as asset ids of video/library.json.
+const pagesOf:Record<string,string[]> = {
+  bass:['bass-0'],hat:['hat-0'],kick:['kick-0'],snare:['snare-0'],perc:['perc-0'],red:['red-0'],wide:['wide-0'],
+  intro:['intro-0','intro-1','intro-2'],line:['line-0','line-1','line-2'],word:['word-0','word-1','word-2'],
+  reply:['reply-0','reply-1'],take:['take-0','take-1','take-2','take-3'],
+  count:['count-0','count-1','count-2','count-3','count-4','count-5','count-6','count-7','count-8','count-9','count-10','count-11'],
+};
 const plates = perRenderer(async ctx => {
   const json = async (name:string) => {
-    const res = await fetch(ctx.assets + name + '.json');
+    const res = await fetch(ctx.asset(name));
     if (!res.ok) throw new Error(name + ': HTTP ' + res.status);
     return res.json();
   };
@@ -81,9 +88,9 @@ const plates = perRenderer(async ctx => {
       cuts.renew(name);
     });
   } else for (const [name,s] of Object.entries(book)) {
-    s.pages = await Promise.all(Array.from({length:s.count},async (_,k)=>{
-      const image=await fetch(ctx.assets + name + '-' + k + '.jpg');
-      if(!image.ok) throw new Error('Missing plate '+name+' '+k);
+    s.pages = await Promise.all(pagesOf[name]!.map(async id=>{
+      const image=await fetch(ctx.asset(id));
+      if(!image.ok) throw new Error('Missing plate '+id);
       return createImageBitmap(await image.blob());
     }));
     await ctx.slice();

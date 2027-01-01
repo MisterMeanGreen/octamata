@@ -1,7 +1,7 @@
 // Cut-outs of the performers and the printed faces. The studio and the exports make each one at its first use. The web
 // player makes them ahead of the song in a worker, with the same functions: `Cutouts` holds the finished pictures.
-import { mobile } from '@pve/engine/clips';
-import { clamp } from '@pve/engine/util';
+import { mobile } from './clips';
+import { clamp } from 'pve/engine/util';
 
 export type Sheet = { start:number; fps:number; step:number; head:number; n:number; w:number; h:number; cols:number; rows:number; count:number; pages:(HTMLCanvasElement|ImageBitmap)[]; getFrame?:(i:number)=>HTMLCanvasElement|ImageBitmap; dx?:number; dy?:number };
 type Picture = HTMLCanvasElement | OffscreenCanvas | ImageBitmap;
