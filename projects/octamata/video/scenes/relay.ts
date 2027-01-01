@@ -100,11 +100,22 @@ const plates = perRenderer(async ctx => {
 const beat = 60/192, bar = beat*4;
 const snap = (h:Hit, tau=.076) => Math.exp(-h.age/tau);
 const ink = '#160f13';
-function oct(c:Ctx,w:number,h:number,k:number) {
+function octPath(c:Ctx,w:number,h:number,k:number) {
   const x=w/2, y=h/2;
-  c.beginPath();
   c.moveTo(-x+k,-y);c.lineTo(x-k,-y);c.lineTo(x,-y+k);c.lineTo(x,y-k);
   c.lineTo(x-k,y);c.lineTo(-x+k,y);c.lineTo(-x,y-k);c.lineTo(-x,-y+k);c.closePath();
+}
+function oct(c:Ctx,w:number,h:number,k:number) {
+  c.beginPath();
+  octPath(c,w,h,k);
+}
+// The outline of an octagon as the band between two of them. Firefox draws a large stroke() very slowly.
+function outline(c:Ctx,w:number,h:number,k:number,line:number,color:string) {
+  const d=.585786*line/2;
+  c.beginPath();
+  octPath(c,w+line,h+line,k+d);
+  octPath(c,w-line,h-line,k-d);
+  c.fillStyle=color;c.fill('evenodd');
 }
 export default class Relay extends Scene {
   private layer = new Layer2D(W,H,Math.min(1,SCALE),{gpu:!(useClips() && mobile())});
@@ -171,11 +182,10 @@ export default class Relay extends Scene {
     c.save();c.rotate(theta);c.scale(1.6,1);
     for(let j=0;j<5;j++){
       const r=174+(j+q*.5%1)*94+kick*5;
-      oct(c,2*r,2*r,.585786*r);
-      c.strokeStyle=pal[2]!;c.globalAlpha=.33;c.lineWidth=2;c.stroke();
-      c.lineWidth=8;c.globalAlpha=.115;c.stroke();
+      c.globalAlpha=.33;outline(c,2*r,2*r,.585786*r,2,pal[2]!);
+      c.globalAlpha=.115;outline(c,2*r,2*r,.585786*r,8,pal[2]!);
       const d=r+8;
-      oct(c,2*d,2*d,.585786*d);c.strokeStyle=pal[3]!;c.globalAlpha=.26;c.lineWidth=1.2;c.stroke();
+      c.globalAlpha=.26;outline(c,2*d,2*d,.585786*d,1.2,pal[3]!);
     }
     c.restore();
     const heads=head, sway=.085*Math.sin(q*Math.PI/2);
@@ -349,11 +359,9 @@ export default class Relay extends Scene {
       const r=48+(i+phase)*57;
       oct(c,r*2,r*2,r*.585786);
       c.fillStyle=i%2?'#e33330':'#ba152b';c.fill();
-      c.lineWidth=4;c.strokeStyle='#7c1330';c.stroke();
-      oct(c,(r-7)*2,(r-7)*2,(r-7)*.585786);
-      c.strokeStyle='#ffedb8';c.lineWidth=6;c.stroke();
-      oct(c,(r-14)*2,(r-14)*2,(r-14)*.585786);
-      c.strokeStyle='#ff7853';c.lineWidth=2;c.stroke();
+      outline(c,r*2,r*2,r*.585786,4,'#7c1330');
+      outline(c,(r-7)*2,(r-7)*2,(r-7)*.585786,6,'#ffedb8');
+      outline(c,(r-14)*2,(r-14)*2,(r-14)*.585786,2,'#ff7853');
     }
     c.restore();
   }
